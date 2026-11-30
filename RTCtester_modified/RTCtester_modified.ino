@@ -1,19 +1,35 @@
+#include <TM1637.h>
+
 // Modified RTCtester for lab:
 // - Serial prints group number first
-// - TM1637 shows "组号:分钟" as GG:MM (4 digits + colon)
+// - TM1637 shows "组号:分钟" as GG:MM
+// - Pin 6 PWM breathing LED
 #include "TM1637.h"
 #include "RTClib.h"
 
-// TODO: change to your real group number
 #define GROUP_NUM 26
 
 #define CLK 10
 #define DIO 9
+#define LEDPIN 6   // PWM pin (3/5/6/9/10/11). 9/10 used by TM1637 -> use 6
+
 TM1637 tm1637(CLK, DIO);
 RTC_DS1307 RTC;
 int8_t TimeDisp[] = {0xff, 0xff, 0xff, 0xff};
 
+void breatheOnce(int stepDelayMs) {
+  for (int v = 0; v <= 255; v++) {
+    analogWrite(LEDPIN, v);
+    delay(stepDelayMs);
+  }
+  for (int v = 255; v >= 0; v--) {
+    analogWrite(LEDPIN, v);
+    delay(stepDelayMs);
+  }
+}
+
 void setup() {
+  pinMode(LEDPIN, OUTPUT);
   Serial.begin(9600);
   if (!RTC.begin()) {
     Serial.println("Couldn't find RTC");
@@ -40,7 +56,6 @@ void loop() {
   second = theTime.second();
   minute = theTime.minute();
 
-  // PPT: print group number before sensor data
   Serial.print("Group: ");
   Serial.print(GROUP_NUM);
   Serial.print("  Time: ");
@@ -50,7 +65,6 @@ void loop() {
   Serial.print(":");
   Serial.println(second);
 
-  // PPT: TM1637 show 组号:分钟  -> two digits group + two digits minute
   int g = GROUP_NUM;
   if (g < 0) g = 0;
   if (g > 99) g = 99;
@@ -68,5 +82,6 @@ void loop() {
   if (ClockPoint) tm1637.point(POINT_ON);
   else tm1637.point(POINT_OFF);
 
-  delay(1000);
+  // Breathing light: one fade-in/out cycle (~1s)
+  breatheOnce(2);
 }
